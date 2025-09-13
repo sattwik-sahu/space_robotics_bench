@@ -56,6 +56,8 @@ from srb.core.sensor import Camera, Imu, RayCaster, RayCasterCamera
 from srb.utils.camera import create_pointcloud_from_depth, create_pointcloud_from_rgbd
 from srb.utils.math import subtract_frame_transforms
 
+from srb.interfaces.interface._zmq import ZMQPublisher
+
 from .base import InterfaceBase
 
 if TYPE_CHECKING:
@@ -80,6 +82,8 @@ class RosInterface(InterfaceBase):
         self._env: "AnyEnv" = env.unwrapped  # type: ignore
         self._num_envs = self._env.num_envs
 
+        self._zmq_publisher = ZMQPublisher()
+
         ## Initialize node
         if not node:
             rclpy.init()
@@ -101,42 +105,42 @@ class RosInterface(InterfaceBase):
 
         ## Setup ROS interfaces
         # Pub: Clock
-        self._clock_pub: Publisher = self._node.create_publisher(
-            msg_type=Clock,
-            topic="/clock",
-            qos_profile=self.__QOS_PROFILE,
-        )
+        # self._clock_pub: Publisher = self._node.create_publisher(
+        #     msg_type=Clock,
+        #     topic="/clock",
+        #     qos_profile=self.__QOS_PROFILE,
+        # )
 
         # Pub: Reward
-        self._pub_reward: Sequence[Publisher] = tuple(
-            self._node.create_publisher(
-                Float32,
-                f"env{i}/reward",
-                qos_profile=self.__QOS_PROFILE,
-            )
-            for i in range(self._num_envs)
-        )
+        # self._pub_reward: Sequence[Publisher] = tuple(
+        #     self._node.create_publisher(
+        #         Float32,
+        #         f"env{i}/reward",
+        #         qos_profile=self.__QOS_PROFILE,
+        #     )
+        #     for i in range(self._num_envs)
+        # )
         # Pub: Reward term
-        self._pub_reward_term: Dict[str, Sequence[Publisher]] = {}
+        # self._pub_reward_term: Dict[str, Sequence[Publisher]] = {}
 
         # Pub: Terminated
-        self._pub_terminated: Sequence[Publisher] = tuple(
-            self._node.create_publisher(
-                BoolMsg,
-                f"env{i}/terminated",
-                qos_profile=self.__QOS_PROFILE,
-            )
-            for i in range(self._num_envs)
-        )
-        # Pub: Truncated
-        self._pub_truncated: Sequence[Publisher] = tuple(
-            self._node.create_publisher(
-                BoolMsg,
-                f"env{i}/truncated",
-                qos_profile=self.__QOS_PROFILE,
-            )
-            for i in range(self._num_envs)
-        )
+        # self._pub_terminated: Sequence[Publisher] = tuple(
+        #     self._node.create_publisher(
+        #         BoolMsg,
+        #         f"env{i}/terminated",
+        #         qos_profile=self.__QOS_PROFILE,
+        #     )
+        #     for i in range(self._num_envs)
+        # )
+        # # Pub: Truncated
+        # self._pub_truncated: Sequence[Publisher] = tuple(
+        #     self._node.create_publisher(
+        #         BoolMsg,
+        #         f"env{i}/truncated",
+        #         qos_profile=self.__QOS_PROFILE,
+        #     )
+        #     for i in range(self._num_envs)
+        # )
 
         # Srv: Reset all
         self._srv_reset_all: Service = self._node.create_service(
@@ -160,20 +164,20 @@ class RosInterface(InterfaceBase):
         self._broadcast_transforms_static()
 
         ## Pub: Joint states (all scene articulations)
-        self._pub_joint_states: Dict[str, Sequence[Publisher]] = {
-            articulation_name: tuple(
-                self._node.create_publisher(
-                    JointState,
-                    f"env{i}/{articulation_name}/joint_states",
-                    qos_profile=self.__QOS_PROFILE,
-                )
-                for i in range(self._num_envs)
-            )
-            for articulation_name in self._env.scene._articulations.keys()
-        }
+        # self._pub_joint_states: Dict[str, Sequence[Publisher]] = {
+        #     articulation_name: tuple(
+        #         self._node.create_publisher(
+        #             JointState,
+        #             f"env{i}/{articulation_name}/joint_states",
+        #             qos_profile=self.__QOS_PROFILE,
+        #         )
+        #         for i in range(self._num_envs)
+        #     )
+        #     for articulation_name in self._env.scene._articulations.keys()
+        # }
 
         ## Pub: Sensors (all scene sensors)
-        self._setup_sensor_interfaces()
+        # self._setup_sensor_interfaces()
 
         ## Spin up ROS executor
         if not node:
@@ -188,6 +192,8 @@ class RosInterface(InterfaceBase):
             self._executor.shutdown()
             self._thread.join()
             self._node.destroy_node()
+            self._zmq_publisher._socket.close()
+            self._zmq_publisher._context.term()
 
     @property
     def action(self) -> torch.Tensor:
@@ -208,85 +214,85 @@ class RosInterface(InterfaceBase):
         if not self._update_called:
             self._update_called = True
             # Pub: Reward term
-            if "reward_terms" in info:
-                self._pub_reward_term = {
-                    reward_term: tuple(
-                        self._node.create_publisher(
-                            Float32,
-                            f"env{i}/reward/{reward_term}",
-                            qos_profile=self.__QOS_PROFILE,
-                        )
-                        for i in range(self._num_envs)
-                    )
-                    for reward_term in info["reward_terms"]
-                }
+        #     if "reward_terms" in info:
+        #         self._pub_reward_term = {
+        #             reward_term: tuple(
+        #                 self._node.create_publisher(
+        #                     Float32,
+        #                     f"env{i}/reward/{reward_term}",
+        #                     qos_profile=self.__QOS_PROFILE,
+        #                 )
+        #                 for i in range(self._num_envs)
+        #             )
+        #             for reward_term in info["reward_terms"]
+        #         }
 
-            # Pub: Actions (only if action subscription is not set up)
-            if not hasattr(self, "_sub_action_term") and action is not None:
-                self._pub_action = tuple(
-                    self._node.create_publisher(
-                        Float32MultiArray,
-                        f"env{i}/action",
-                        qos_profile=self.__QOS_PROFILE,
-                    )
-                    for i in range(self._num_envs)
-                )
+        #     # Pub: Actions (only if action subscription is not set up)
+        #     if not hasattr(self, "_sub_action_term") and action is not None:
+        #         self._pub_action = tuple(
+        #             self._node.create_publisher(
+        #                 Float32MultiArray,
+        #                 f"env{i}/action",
+        #                 qos_profile=self.__QOS_PROFILE,
+        #             )
+        #             for i in range(self._num_envs)
+        #         )
 
-        ## Update clock
+        # ## Update clock
         time_s = self._env.common_step_counter * self._env.step_dt
         time_msg = Time(sec=int(time_s), nanosec=int((time_s % 1) * 1e9))
-        self._clock_pub.publish(Clock(clock=time_msg))
+        # self._clock_pub.publish(Clock(clock=time_msg))
 
-        ## Publish per-env messages from the input
-        for i in range(self._num_envs):
-            self._pub_reward[i].publish(Float32(data=reward[i].item()))
-            for reward_term, pubs in self._pub_reward_term.items():
-                pubs[i].publish(
-                    Float32(data=info["reward_terms"][reward_term][i].item())
-                )
-            self._pub_terminated[i].publish(BoolMsg(data=terminated[i].item()))
-            self._pub_truncated[i].publish(BoolMsg(data=truncated[i].item()))
+        # ## Publish per-env messages from the input
+        # for i in range(self._num_envs):
+        #     self._pub_reward[i].publish(Float32(data=reward[i].item()))
+        #     for reward_term, pubs in self._pub_reward_term.items():
+        #         pubs[i].publish(
+        #             Float32(data=info["reward_terms"][reward_term][i].item())
+        #         )
+        #     self._pub_terminated[i].publish(BoolMsg(data=terminated[i].item()))
+        #     self._pub_truncated[i].publish(BoolMsg(data=truncated[i].item()))
 
         ## Publish actions
-        if action is not None and hasattr(self, "_pub_action"):
-            layout = MultiArrayLayout(
-                dim=[
-                    MultiArrayDimension(
-                        label="action",
-                        size=action.shape[1],
-                        stride=4 * action.shape[1],
-                    )
-                ],
-                data_offset=0,
-            )
-            for i in range(self._num_envs):
-                self._pub_action[i].publish(
-                    Float32MultiArray(layout=layout, data=action[i].tolist())
-                )
+        # if action is not None and hasattr(self, "_pub_action"):
+        #     layout = MultiArrayLayout(
+        #         dim=[
+        #             MultiArrayDimension(
+        #                 label="action",
+        #                 size=action.shape[1],
+        #                 stride=4 * action.shape[1],
+        #             )
+        #         ],
+        #         data_offset=0,
+        #     )
+        #     for i in range(self._num_envs):
+        #         self._pub_action[i].publish(
+        #             Float32MultiArray(layout=layout, data=action[i].tolist())
+        #         )
 
-        ## Broadcast transforms (all scene assets)
-        self._broadcast_transforms(time_msg)
+        # ## Broadcast transforms (all scene assets)
+        # self._broadcast_transforms(time_msg)
 
-        ## Publish joint states (all scene articulations)
-        for articulation_name, pubs in self._pub_joint_states.items():
-            articulation: Articulation = self._env.scene._articulations[
-                articulation_name
-            ]
-            for i in range(self._num_envs):
-                pubs[i].publish(
-                    JointState(
-                        header=Header(
-                            stamp=time_msg,
-                            frame_id=f"srb/env{i}/{articulation_name}",
-                        ),
-                        name=articulation.data.joint_names,
-                        position=articulation.data.joint_pos[i],
-                        velocity=articulation.data.joint_vel[i],
-                        effort=articulation.data.applied_torque[i],
-                    )
-                )
+        # ## Publish joint states (all scene articulations)
+        # for articulation_name, pubs in self._pub_joint_states.items():
+        #     articulation: Articulation = self._env.scene._articulations[
+        #         articulation_name
+        #     ]
+        #     for i in range(self._num_envs):
+        #         pubs[i].publish(
+        #             JointState(
+        #                 header=Header(
+        #                     stamp=time_msg,
+        #                     frame_id=f"srb/env{i}/{articulation_name}",
+        #                 ),
+        #                 name=articulation.data.joint_names,
+        #                 position=articulation.data.joint_pos[i],
+        #                 velocity=articulation.data.joint_vel[i],
+        #                 effort=articulation.data.applied_torque[i],
+        #             )
+        #         )
 
-        ## Publish sensor data (all scene sensors)
+        # ## Publish sensor data (all scene sensors)
         self._publish_sensor_data(time_msg)
 
         ## Process async requests
@@ -603,94 +609,100 @@ class RosInterface(InterfaceBase):
                 )
 
     def _publish_sensor_data(self, time_msg: Time):
+        zmq_sensor_data = dict(timestamp=time_msg.nanosec)
         for sensor_name, publishers in self._pub_sensors.items():
             sensor = self._env.scene._sensors[sensor_name]
 
             ## Cameras
             if isinstance(sensor, (Camera, RayCasterCamera)):
-                # Camera info
+                # # Camera info
                 for i in range(self._num_envs):
-                    camera_info_msg = CameraInfo()
-                    camera_info_msg.header = Header(
-                        stamp=time_msg, frame_id=f"srb/env{i}/{sensor_name}"
+                    #     camera_info_msg = CameraInfo()
+                    #     camera_info_msg.header = Header(
+                    #         stamp=time_msg, frame_id=f"srb/env{i}/{sensor_name}"
+                    #     )
+                    #     camera_info_msg.height = sensor.image_shape[0]
+                    #     camera_info_msg.width = sensor.image_shape[1]
+                    #     camera_info_msg.distortion_model = "plumb_bob"
+                    #     camera_info_msg.d = [0.0, 0.0, 0.0, 0.0, 0.0]  # No distortion
+                    #     intrinsic_matrix = sensor.data.intrinsic_matrices[i]
+                    #     camera_info_msg.k = [
+                    #         intrinsic_matrix[0, 0].item(),
+                    #         intrinsic_matrix[0, 1].item(),
+                    #         intrinsic_matrix[0, 2].item(),
+                    #         intrinsic_matrix[1, 0].item(),
+                    #         intrinsic_matrix[1, 1].item(),
+                    #         intrinsic_matrix[1, 2].item(),
+                    #         intrinsic_matrix[2, 0].item(),
+                    #         intrinsic_matrix[2, 1].item(),
+                    #         intrinsic_matrix[2, 2].item(),
+                    #     ]
+                    #     publishers["camera_info"][i].publish(camera_info_msg)
+
+                    zmq_sensor_data["camera_intrinsics"] = (
+                        sensor.data.intrinsic_matrices[i].cpu().numpy()
                     )
-                    camera_info_msg.height = sensor.image_shape[0]
-                    camera_info_msg.width = sensor.image_shape[1]
-                    camera_info_msg.distortion_model = "plumb_bob"
-                    camera_info_msg.d = [0.0, 0.0, 0.0, 0.0, 0.0]  # No distortion
-                    intrinsic_matrix = sensor.data.intrinsic_matrices[i]
-                    camera_info_msg.k = [
-                        intrinsic_matrix[0, 0].item(),
-                        intrinsic_matrix[0, 1].item(),
-                        intrinsic_matrix[0, 2].item(),
-                        intrinsic_matrix[1, 0].item(),
-                        intrinsic_matrix[1, 1].item(),
-                        intrinsic_matrix[1, 2].item(),
-                        intrinsic_matrix[2, 0].item(),
-                        intrinsic_matrix[2, 1].item(),
-                        intrinsic_matrix[2, 2].item(),
-                    ]
-                    publishers["camera_info"][i].publish(camera_info_msg)
 
                 # Images
                 for data_type in sensor.data.output.keys():
-                    image_name = (
-                        "image_depth"
-                        if data_type == "distance_to_image_plane"
-                        else f"image_{data_type}"
-                    )
+                    # image_name = (
+                    #     "image_depth"
+                    #     if data_type == "distance_to_image_plane"
+                    #     else f"image_{data_type}"
+                    # )
                     img_data_all = sensor.data.output[data_type].cpu().numpy()
                     for i in range(self._num_envs):
-                        img_data = img_data_all[i]
+                        zmq_sensor_data[f"image_{data_type}"] = img_data_all
+                        # img_data = img_data_all[i]
 
-                        # Create image message
-                        image_msg = Image()
-                        image_msg.header = Header(
-                            stamp=time_msg, frame_id=f"srb/env{i}/{sensor_name}"
-                        )
-                        image_msg.height = img_data.shape[0]
-                        image_msg.width = img_data.shape[1]
+                        # # Create image message
+                        # image_msg = Image()
+                        # image_msg.header = Header(
+                        #     stamp=time_msg, frame_id=f"srb/env{i}/{sensor_name}"
+                        # )
+                        # image_msg.height = img_data.shape[0]
+                        # image_msg.width = img_data.shape[1]
 
-                        # Handle different image types
-                        if data_type == "rgb" or img_data.shape[2] == 3:
-                            image_msg.encoding = "rgb8"
-                            image_msg.is_bigendian = False
-                            image_msg.step = 3 * img_data.shape[1]
-                            if img_data.dtype != numpy.uint8:
-                                img_data = (255.0 * img_data).astype(numpy.uint8)
-                            image_msg.data = img_data.tobytes()
+                        # # Handle different image types
+                        # if data_type == "rgb" or img_data.shape[2] == 3:
+                        #     image_msg.encoding = "rgb8"
+                        #     image_msg.is_bigendian = False
+                        #     image_msg.step = 3 * img_data.shape[1]
+                        #     if img_data.dtype != numpy.uint8:
+                        #         img_data = (255.0 * img_data).astype(numpy.uint8)
+                        #     image_msg.data = img_data.tobytes()
 
-                        elif data_type == "rgba" or img_data.shape[2] == 4:
-                            image_msg.encoding = "rgba8"
-                            image_msg.is_bigendian = False
-                            image_msg.step = 4 * img_data.shape[1]
-                            if img_data.dtype != numpy.uint8:
-                                img_data = (255.0 * img_data).astype(numpy.uint8)
-                            image_msg.data = img_data.tobytes()
+                        # elif data_type == "rgba" or img_data.shape[2] == 4:
+                        #     image_msg.encoding = "rgba8"
+                        #     image_msg.is_bigendian = False
+                        #     image_msg.step = 4 * img_data.shape[1]
+                        #     if img_data.dtype != numpy.uint8:
+                        #         img_data = (255.0 * img_data).astype(numpy.uint8)
+                        #     image_msg.data = img_data.tobytes()
 
-                        elif data_type in (
-                            "depth",
-                            "distance_to_camera",
-                            "distance_to_image_plane",
-                        ):
-                            image_msg.encoding = "32FC1"
-                            image_msg.is_bigendian = False
-                            image_msg.step = 4 * img_data.shape[1]
-                            image_msg.data = img_data.astype(numpy.float32).tobytes()
+                        # elif data_type in (
+                        #     "depth",
+                        #     "distance_to_camera",
+                        #     "distance_to_image_plane",
+                        # ):
+                        #     image_msg.encoding = "32FC1"
+                        #     image_msg.is_bigendian = False
+                        #     image_msg.step = 4 * img_data.shape[1]
+                        #     image_msg.data = img_data.astype(numpy.float32).tobytes()
 
-                        elif img_data.shape[2] == 1:
-                            image_msg.encoding = "mono8"
-                            image_msg.is_bigendian = False
-                            image_msg.step = img_data.shape[1]
-                            if img_data.dtype != numpy.uint8:
-                                img_data = (255.0 * img_data).astype(numpy.uint8)
-                            image_msg.data = img_data.tobytes()
+                        # elif img_data.shape[2] == 1:
+                        #     image_msg.encoding = "mono8"
+                        #     image_msg.is_bigendian = False
+                        #     image_msg.step = img_data.shape[1]
+                        #     if img_data.dtype != numpy.uint8:
+                        #         img_data = (255.0 * img_data).astype(numpy.uint8)
+                        #     image_msg.data = img_data.tobytes()
 
-                        else:
-                            # Unsupported format
-                            break
+                        # else:
+                        #     # Unsupported format
+                        #     break
 
-                        publishers[image_name][i].publish(image_msg)
+                        # publishers[image_name][i].publish(image_msg)
 
                 # Pointcloud
                 depth_type = None
@@ -705,156 +717,161 @@ class RosInterface(InterfaceBase):
                 if depth_type:
                     depth_data = sensor.data.output[depth_type]
 
-                    if "rgb" in sensor.data.output.keys():
-                        rgb_data = sensor.data.output["rgb"].cpu().numpy()
-                    elif "rgba" in sensor.data.output.keys():
-                        rgb_data = sensor.data.output["rgba"][..., :3].cpu().numpy()
-                    else:
-                        rgb_data = None
+                    # if "rgb" in sensor.data.output.keys():
+                    #     rgb_data = sensor.data.output["rgb"].cpu().numpy()
+                    # elif "rgba" in sensor.data.output.keys():
+                    #     rgb_data = sensor.data.output["rgba"][..., :3].cpu().numpy()
+                    # else:
+                    #     rgb_data = None
 
                     for i in range(self._num_envs):
-                        if rgb_data is not None:
-                            points, colors = create_pointcloud_from_rgbd(
-                                intrinsic_matrix=sensor.data.intrinsic_matrices[i],
-                                depth=depth_data[i],
-                                rgb=rgb_data[i],
-                                normalize_rgb=True,
-                                device=self._env.device,
-                            )
-                            colors = colors.cpu().numpy().astype(numpy.float32)  # type: ignore
-                        else:
-                            points = create_pointcloud_from_depth(
-                                intrinsic_matrix=sensor.data.intrinsic_matrices[i],
-                                depth=depth_data[i],
-                                device=self._env.device,
-                            )
-                        points = points.cpu().numpy().astype(numpy.float32)  # type: ignore
-
-                        # Create PointCloud2 message
-                        pointcloud_msg = PointCloud2()
-                        pointcloud_msg.header = Header(
-                            stamp=time_msg, frame_id=f"srb/env{i}/{sensor_name}"
+                        # if rgb_data is not None:
+                        #     points, colors = create_pointcloud_from_rgbd(
+                        #         intrinsic_matrix=sensor.data.intrinsic_matrices[i],
+                        #         depth=depth_data[i],
+                        #         rgb=rgb_data[i],
+                        #         normalize_rgb=True,
+                        #         device=self._env.device,
+                        #     )
+                        #     colors = colors.cpu().numpy().astype(numpy.float32)  # type: ignore
+                        # else:
+                        points = create_pointcloud_from_depth(
+                            intrinsic_matrix=sensor.data.intrinsic_matrices[i],
+                            depth=depth_data[i],
+                            device=self._env.device,
                         )
-                        pointcloud_msg.height = 1
-                        pointcloud_msg.width = points.shape[0]  # type: ignore
+                        points = points.cpu().numpy()  # type: ignore
+                        zmq_sensor_data["pointcloud"] = points
 
-                        # Define fields
-                        fields = [
-                            ROSPointField(
-                                name="x",
-                                offset=0,
-                                datatype=ROSPointField.FLOAT32,
-                                count=1,
-                            ),
-                            ROSPointField(
-                                name="y",
-                                offset=4,
-                                datatype=ROSPointField.FLOAT32,
-                                count=1,
-                            ),
-                            ROSPointField(
-                                name="z",
-                                offset=8,
-                                datatype=ROSPointField.FLOAT32,
-                                count=1,
-                            ),
-                        ]
-                        if rgb_data is not None:
-                            fields.extend(
-                                [
-                                    ROSPointField(
-                                        name="r",
-                                        offset=12,
-                                        datatype=ROSPointField.FLOAT32,
-                                        count=1,
-                                    ),
-                                    ROSPointField(
-                                        name="g",
-                                        offset=16,
-                                        datatype=ROSPointField.FLOAT32,
-                                        count=1,
-                                    ),
-                                    ROSPointField(
-                                        name="b",
-                                        offset=20,
-                                        datatype=ROSPointField.FLOAT32,
-                                        count=1,
-                                    ),
-                                ]
-                            )
-                            pointcloud_data = numpy.hstack([points, colors])
-                            point_step = 24
-                        else:
-                            pointcloud_data = points
-                            point_step = 12
+                        # # Create PointCloud2 message
+                        # pointcloud_msg = PointCloud2()
+                        # pointcloud_msg.header = Header(
+                        #     stamp=time_msg, frame_id=f"srb/env{i}/{sensor_name}"
+                        # )
+                        # pointcloud_msg.height = 1
+                        # pointcloud_msg.width = points.shape[0]  # type: ignore
 
-                        pointcloud_msg.fields = fields
-                        pointcloud_msg.is_bigendian = False
-                        pointcloud_msg.point_step = point_step
-                        pointcloud_msg.row_step = (
-                            pointcloud_msg.point_step * pointcloud_msg.width
-                        )
-                        pointcloud_msg.is_dense = True
-                        pointcloud_msg.data = pointcloud_data.tobytes()
+                        # # Define fields
+                        # fields = [
+                        #     ROSPointField(
+                        #         name="x",
+                        #         offset=0,
+                        #         datatype=ROSPointField.FLOAT32,
+                        #         count=1,
+                        #     ),
+                        #     ROSPointField(
+                        #         name="y",
+                        #         offset=4,
+                        #         datatype=ROSPointField.FLOAT32,
+                        #         count=1,
+                        #     ),
+                        #     ROSPointField(
+                        #         name="z",
+                        #         offset=8,
+                        #         datatype=ROSPointField.FLOAT32,
+                        #         count=1,
+                        #     ),
+                        # ]
+                        # if rgb_data is not None:
+                        #     fields.extend(
+                        #         [
+                        #             ROSPointField(
+                        #                 name="r",
+                        #                 offset=12,
+                        #                 datatype=ROSPointField.FLOAT32,
+                        #                 count=1,
+                        #             ),
+                        #             ROSPointField(
+                        #                 name="g",
+                        #                 offset=16,
+                        #                 datatype=ROSPointField.FLOAT32,
+                        #                 count=1,
+                        #             ),
+                        #             ROSPointField(
+                        #                 name="b",
+                        #                 offset=20,
+                        #                 datatype=ROSPointField.FLOAT32,
+                        #                 count=1,
+                        #             ),
+                        #         ]
+                        #     )
+                        #     pointcloud_data = numpy.hstack([points, colors])
+                        #     point_step = 24
+                        # else:
+                        # pointcloud_data = points
+                        # point_step = 12
 
-                        publishers["pointcloud"][i].publish(pointcloud_msg)
+                        # pointcloud_msg.fields = fields
+                        # pointcloud_msg.is_bigendian = False
+                        # pointcloud_msg.point_step = point_step
+                        # pointcloud_msg.row_step = (
+                        #     pointcloud_msg.point_step * pointcloud_msg.width
+                        # )
+                        # pointcloud_msg.is_dense = True
+                        # pointcloud_msg.data = pointcloud_data.tobytes()
+
+                        # publishers["pointcloud"][i].publish(pointcloud_msg)
 
             ## RayCaster (non-camera)
-            elif isinstance(sensor, RayCaster):
-                ray_hits_all = (
-                    sensor.data.ray_hits_w.cpu().numpy().astype(numpy.float32)
-                )
-                for i in range(self._num_envs):
-                    ray_hits = ray_hits_all[i]
+            # elif isinstance(sensor, RayCaster):
+            #     ray_hits_all = (
+            #         sensor.data.ray_hits_w.cpu().numpy().astype(numpy.float32)
+            #     )
+            #     for i in range(self._num_envs):
+            #         ray_hits = ray_hits_all[i]
 
-                    pointcloud_msg = PointCloud2()
-                    pointcloud_msg.header = Header(
-                        stamp=time_msg, frame_id=f"srb/env{i}/{sensor_name}"
-                    )
-                    pointcloud_msg.height = 1
-                    pointcloud_msg.width = ray_hits.shape[0]
+            #         pointcloud_msg = PointCloud2()
+            #         pointcloud_msg.header = Header(
+            #             stamp=time_msg, frame_id=f"srb/env{i}/{sensor_name}"
+            #         )
+            #         pointcloud_msg.height = 1
+            #         pointcloud_msg.width = ray_hits.shape[0]
 
-                    # Define fields
-                    fields = [
-                        ROSPointField(
-                            name="x", offset=0, datatype=ROSPointField.FLOAT32, count=1
-                        ),
-                        ROSPointField(
-                            name="y", offset=4, datatype=ROSPointField.FLOAT32, count=1
-                        ),
-                        ROSPointField(
-                            name="z", offset=8, datatype=ROSPointField.FLOAT32, count=1
-                        ),
-                    ]
+            #         # Define fields
+            #         fields = [
+            #             ROSPointField(
+            #                 name="x", offset=0, datatype=ROSPointField.FLOAT32, count=1
+            #             ),
+            #             ROSPointField(
+            #                 name="y", offset=4, datatype=ROSPointField.FLOAT32, count=1
+            #             ),
+            #             ROSPointField(
+            #                 name="z", offset=8, datatype=ROSPointField.FLOAT32, count=1
+            #             ),
+            #         ]
 
-                    pointcloud_msg.fields = fields
-                    pointcloud_msg.is_bigendian = False
-                    pointcloud_msg.point_step = 12
-                    pointcloud_msg.row_step = (
-                        pointcloud_msg.point_step * pointcloud_msg.width
-                    )
-                    pointcloud_msg.is_dense = True
-                    pointcloud_msg.data = ray_hits.tobytes()
+            #         pointcloud_msg.fields = fields
+            #         pointcloud_msg.is_bigendian = False
+            #         pointcloud_msg.point_step = 12
+            #         pointcloud_msg.row_step = (
+            #             pointcloud_msg.point_step * pointcloud_msg.width
+            #         )
+            #         pointcloud_msg.is_dense = True
+            #         pointcloud_msg.data = ray_hits.tobytes()
 
-                    publishers["pointcloud"][i].publish(pointcloud_msg)
+            #         publishers["pointcloud"][i].publish(pointcloud_msg)
 
             # IMU
             elif isinstance(sensor, Imu):
                 lin_acc = sensor.data.lin_acc_b
                 ang_vel = sensor.data.ang_vel_b
                 for i in range(self._num_envs):
-                    imu_msg = ImuMsg()
-                    imu_msg.header = Header(
-                        stamp=time_msg, frame_id=f"srb/env{i}/{sensor_name}"
+                    zmq_sensor_data["imu_data"] = (
+                        torch.cat([lin_acc, ang_vel]).cpu().numpy()
                     )
-                    imu_msg.linear_acceleration.x = lin_acc[i, 0].item()
-                    imu_msg.linear_acceleration.y = lin_acc[i, 1].item()
-                    imu_msg.linear_acceleration.z = lin_acc[i, 2].item()
-                    imu_msg.angular_velocity.x = ang_vel[i, 0].item()
-                    imu_msg.angular_velocity.y = ang_vel[i, 1].item()
-                    imu_msg.angular_velocity.z = ang_vel[i, 2].item()
+                    # imu_msg = ImuMsg()
+                    # imu_msg.header = Header(
+                    #     stamp=time_msg, frame_id=f"srb/env{i}/{sensor_name}"
+                    # )
+                    # imu_msg.linear_acceleration.x = lin_acc[i, 0].item()
+                    # imu_msg.linear_acceleration.y = lin_acc[i, 1].item()
+                    # imu_msg.linear_acceleration.z = lin_acc[i, 2].item()
+                    # imu_msg.angular_velocity.x = ang_vel[i, 0].item()
+                    # imu_msg.angular_velocity.y = ang_vel[i, 1].item()
+                    # imu_msg.angular_velocity.z = ang_vel[i, 2].item()
 
-                    publishers["imu"][i].publish(imu_msg)
+                    # publishers["imu"][i].publish(imu_msg)
+        self._zmq_publisher.publish(zmq_sensor_data)
 
     ## Transforms ##
 
