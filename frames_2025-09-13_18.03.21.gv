@@ -1,0 +1,27 @@
+digraph G {
+"srb/env0" -> "srb/env0/robot"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/world" -> "srb/env0"[label=" Broadcaster: default_authority\nAverage rate: 10000.0\nBuffer length: 0.0\nMost recent transform: 0.0\nOldest transform: 0.0\n"];
+"srb/env0" -> "srb/env0/imu_robot"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0" -> "srb/env0/cam_front"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/body"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/bogie_left"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/bogie_right"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/rocker_left"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/rocker_right"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/steer_front_left"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/steer_front_right"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/steer_rear_left"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/steer_rear_right"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/wheel_front_left"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/wheel_front_right"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/wheel_mid_left"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/wheel_mid_right"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/wheel_rear_left"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"srb/env0/robot" -> "srb/env0/robot/wheel_rear_right"[label=" Broadcaster: default_authority\nAverage rate: 25.195\nBuffer length: 5.12\nMost recent transform: 18.56\nOldest transform: 13.44\n"];
+"world" -> "map"[label=" Broadcaster: default_authority\nAverage rate: 10000.0\nBuffer length: 0.0\nMost recent transform: 0.0\nOldest transform: 0.0\n"];
+"world" -> "srb/world"[label=" Broadcaster: default_authority\nAverage rate: 10000.0\nBuffer length: 0.0\nMost recent transform: 0.0\nOldest transform: 0.0\n"];
+edge [style=invis];
+ subgraph cluster_legend { style=bold; color=black; label ="view_frames Result";
+"Recorded at time: 1757766801.5710878"[ shape=plaintext ] ;
+}->"world";
+}

@@ -12,4 +12,4 @@ class WheeledDriveActionGroup(ActionGroup):
     cmd_vel: WheeledDriveActionCfg = MISSING  # type: ignore
 
     def map_cmd_to_action(self, twist: torch.Tensor, event: bool) -> torch.Tensor:
-        return twist[:2]
+        return twist[[0, 5]]

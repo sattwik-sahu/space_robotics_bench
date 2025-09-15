@@ -177,7 +177,7 @@ class RosInterface(InterfaceBase):
         # }
 
         ## Pub: Sensors (all scene sensors)
-        # self._setup_sensor_interfaces()
+        self._setup_sensor_interfaces()
 
         ## Spin up ROS executor
         if not node:
@@ -271,7 +271,7 @@ class RosInterface(InterfaceBase):
         #         )
 
         # ## Broadcast transforms (all scene assets)
-        # self._broadcast_transforms(time_msg)
+        self._broadcast_transforms(time_msg)
 
         # ## Publish joint states (all scene articulations)
         # for articulation_name, pubs in self._pub_joint_states.items():
@@ -650,6 +650,7 @@ class RosInterface(InterfaceBase):
                     #     if data_type == "distance_to_image_plane"
                     #     else f"image_{data_type}"
                     # )
+                    # print(sensor.data.pos_w, sensor.data.quat_w_ros)
                     img_data_all = sensor.data.output[data_type].cpu().numpy()
                     for i in range(self._num_envs):
                         zmq_sensor_data[f"image_{data_type}"] = img_data_all
@@ -923,9 +924,9 @@ class RosInterface(InterfaceBase):
                     TransformStamped(
                         header=Header(
                             stamp=time_msg,
-                            frame_id=f"srb/env{i}",
+                            frame_id=f"srb/env{i}/robot",
                         ),
-                        child_frame_id=f"srb/env{i}/{asset_name}",
+                        child_frame_id=f"srb/env{i}/robot/{asset_name}",
                         transform=Transform(
                             translation=Vector3(
                                 x=root_pos[i, 0].item(),

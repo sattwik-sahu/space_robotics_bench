@@ -11,6 +11,6 @@ class ZMQPublisher:
 
     def publish(self, msg: dict[str, Any]) -> bytes:
         msg_packed = ormsgpack.packb(msg, option=ormsgpack.OPT_SERIALIZE_NUMPY)
-        print(f"Publishing dict with keys: {msg.keys()}")
+        # print(f"Publishing dict with keys: {msg.keys()}")
         self._socket.send(data=msg_packed)
         return msg_packed
